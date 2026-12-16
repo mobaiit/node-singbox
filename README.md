@@ -141,7 +141,6 @@ node index-docker.js
 推送的标签：
 
 - `latest`
-- 当前提交的 7 位短 SHA
 
 ## 许可
 

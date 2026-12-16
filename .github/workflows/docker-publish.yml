@@ -143,10 +143,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          short_sha="${GITHUB_SHA::7}"
           cd /tmp/digests
           docker buildx imagetools create \
             --tag "${IMAGE_NAME}:latest" \
-            --tag "${IMAGE_NAME}:${short_sha}" \
             $(printf "${IMAGE_NAME}@sha256:%s " *)
           docker buildx imagetools inspect "${IMAGE_NAME}:latest"
