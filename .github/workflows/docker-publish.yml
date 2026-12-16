@@ -64,37 +64,16 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Download runtime binaries
-        shell: bash
-        run: |
-          set -euo pipefail
-          arch="${{ matrix.arch }}"
-          mkdir -p tmp/bin
-
-          tarball="sing-box-${SING_BOX_VERSION}-linux-${arch}.tar.gz"
-          curl -fsSL \
-            "https://github.com/SagerNet/sing-box/releases/download/v${SING_BOX_VERSION}/${tarball}" \
-            -o "/tmp/${tarball}"
-          tar -xzf "/tmp/${tarball}" -C /tmp
-          cp "/tmp/sing-box-${SING_BOX_VERSION}-linux-${arch}/sing-box" tmp/bin/sing-box
-
-          curl -fsSL \
-            "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-${arch}" \
-            -o tmp/bin/cloudflared
-
-          curl -fsSL \
-            "https://github.com/komari-monitor/komari-agent/releases/download/${KOMARI_AGENT_VERSION}/komari-agent-linux-${arch}" \
-            -o tmp/bin/komari-agent
-
-          chmod +x tmp/bin/sing-box tmp/bin/cloudflared tmp/bin/komari-agent
-          ls -lh tmp/bin
-
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: |
+            SING_BOX_VERSION=${{ env.SING_BOX_VERSION }}
+            CLOUDFLARED_VERSION=${{ env.CLOUDFLARED_VERSION }}
+            KOMARI_AGENT_VERSION=${{ env.KOMARI_AGENT_VERSION }}
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           provenance: true
           sbom: false

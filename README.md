@@ -37,7 +37,7 @@
 - cloudflared：`v0.0.0-20251107163058-17533b124c22+dirty`
 - komari-agent：`v0.0.0-20260917063746-c7bafb79b1a7`
 
-二进制文件不提交到仓库，工作流会下载固定版本的 release 到 `tmp/bin/` 后再构建镜像。
+二进制文件不提交到仓库，Docker 构建阶段会按 `TARGETARCH` 下载固定版本的 release 并安装到镜像内。
 
 ## 功能
 
@@ -105,19 +105,43 @@ docker run -d \
 
 ## 本地构建
 
-需要先在 `tmp/bin/` 放入当前构建架构对应的三个可执行文件：
-
-```text
-tmp/bin/sing-box
-tmp/bin/cloudflared
-tmp/bin/komari-agent
-```
-
-然后执行：
+无需预先准备二进制文件，直接构建即可：
 
 ```bash
 docker build -t node-singbox .
 ```
+
+Dockerfile 会根据 `TARGETARCH` 自动下载 `amd64` 或 `arm64` 版本的 sing-box、cloudflared、komari-agent。也可以覆盖版本：
+
+```bash
+docker build \
+  --build-arg SING_BOX_VERSION=1.12.12 \
+  --build-arg CLOUDFLARED_VERSION=2026.12.0 \
+  --build-arg KOMARI_AGENT_VERSION=1.6.20 \
+  -t node-singbox .
+```
+
+## Fly.io 部署
+
+仓库已包含 `fly.toml`，可以直接部署。至少需要设置 `UUID`：
+
+```bash
+flyctl secrets set UUID=your-uuid-here -a node-singbox
+flyctl deploy -a node-singbox
+```
+
+使用固定 Cloudflare 隧道时再设置：
+
+```bash
+flyctl secrets set ARGO_DOMAIN=your-domain ARGO_AUTH=your-token -a node-singbox
+```
+
+说明：
+
+- Fly 只把公网 443/80 映射到容器 `3000` 端口，适合 HTTP 订阅和 Argo/VMess 模式。
+- `REALITY_PORT`、`HY2_PORT`、`TUIC_PORT`、`S5_PORT`、`ANYTLS_PORT`、`ANYREALITY_PORT` 这些直连端口不会随 `fly.toml` 自动暴露，Fly 上建议保持为空。
+- `fly.toml` 默认 `256mb` 内存；如果出现 OOM，可把 `[[vm]]` 的 `memory` 调到 `512mb`。
+- Fly 容器文件系统是临时的，`/app/data` 中的订阅文件会在重启后重建。
 
 镜像入口为：
 
