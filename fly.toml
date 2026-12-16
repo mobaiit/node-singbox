@@ -1,9 +1,9 @@
-# fly.toml app configuration file generated for node-singbox on 2026-12-16T09:23:24Z
+# fly.toml app configuration file generated for ycovo on 2026-12-16T09:40:11Z
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
-app = 'node-singbox'
+app = 'ycovo'
 primary_region = 'nrt'
 
 [build]
