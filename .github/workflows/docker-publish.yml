@@ -16,8 +16,29 @@ env:
   KOMARI_AGENT_VERSION: 1.6.20
 
 jobs:
+  check:
+    name: Check Docker Hub secrets
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check secrets
+        id: check
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "${DOCKERHUB_USERNAME}" ] && [ -n "${DOCKERHUB_TOKEN}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Docker Hub secrets are not configured; build is skipped."
+          fi
+
   build:
     name: Build linux/${{ matrix.arch }}
+    needs: check
+    if: needs.check.outputs.configured == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -96,8 +117,11 @@ jobs:
 
   merge:
     name: Create multi-arch manifest
+    needs:
+      - check
+      - build
+    if: needs.check.outputs.configured == 'true' && needs.build.result == 'success'
     runs-on: ubuntu-latest
-    needs: build
     steps:
       - name: Download digests
         uses: actions/download-artifact@v4

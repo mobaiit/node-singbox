@@ -131,6 +131,8 @@ node index-docker.js
 
 推送到 `main` 分支或手动触发 `Build and Push Docker Image` 工作流时，会分别构建 `linux/amd64` 和 `linux/arm64`，然后合并为多架构 manifest 并推送 Docker Hub。
 
+未配置 Docker Hub secrets 时，工作流会跳过构建并正常结束。
+
 需要在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 添加：
 
 - `DOCKERHUB_USERNAME`：Docker Hub 用户名
