@@ -78,6 +78,8 @@ docker run -d \
 | `ARGO_AUTH` | Argo Token / JSON | 空 |
 | `ARGO_PORT` | Argo 隧道端口 | `8001` |
 | `DISABLE_ARGO` | 禁用 Argo | `false` |
+| `DIRECT_WS_HOST` | 直连模式下订阅里使用的平台域名（设置后 Node 在 `PORT` 上把 `/vmess-argo` 的 WebSocket 升级转发给 sing-box，不再需要 cloudflared） | 空 |
+| `DIRECT_WS_PORT` | 直连模式下订阅里的端口 | `443` |
 | `HY2_PORT` | Hysteria2 端口 | 空 |
 | `TUIC_PORT` | TUIC 端口 | 空 |
 | `REALITY_PORT` | VLESS Reality 端口 | 空 |

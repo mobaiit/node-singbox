@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
 const fs = require("fs");
+const http = require("http");
+const net = require("net");
 const path = require("path");
 const axios = require("axios");
 const express = require("express");
@@ -33,6 +35,11 @@ const ARGO_DOMAIN = process.env.ARGO_DOMAIN || "";
 const ARGO_AUTH = process.env.ARGO_AUTH || "";
 const ARGO_PORT = Number(process.env.ARGO_PORT || 8001);
 const DISABLE_ARGO = envBool(process.env.DISABLE_ARGO, false);
+// Optional direct WebSocket endpoint served on the app's own HTTPS port.
+// Set DIRECT_WS_HOST (e.g. the platform domain) and DISABLE_ARGO=true to skip
+// cloudflared and let Node forward /vmess-argo upgrades to sing-box on ARGO_PORT.
+const DIRECT_WS_HOST = process.env.DIRECT_WS_HOST || "";
+const DIRECT_WS_PORT = Number(process.env.DIRECT_WS_PORT || 443);
 
 const S5_PORT = process.env.S5_PORT || "";
 const TUIC_PORT = process.env.TUIC_PORT || "";
@@ -293,23 +300,25 @@ function applyYoutubeWarp(config) {
 function buildNodeList(argoDomain, serverIp, nodeName) {
   const lines = [];
 
-  if (!DISABLE_ARGO && argoDomain) {
+  const direct = Boolean(DIRECT_WS_HOST);
+  const wsHost = direct ? DIRECT_WS_HOST : argoDomain;
+  if ((!DISABLE_ARGO && argoDomain) || direct) {
     lines.push(
       `vmess://${Buffer.from(
         JSON.stringify({
           v: "2",
           ps: nodeName,
-          add: CFIP,
-          port: CFPORT,
+          add: direct ? DIRECT_WS_HOST : CFIP,
+          port: direct ? DIRECT_WS_PORT : CFPORT,
           id: UUID,
           aid: "0",
           scy: "auto",
           net: "ws",
           type: "none",
-          host: argoDomain,
+          host: wsHost,
           path: `${VMESS_WS_PATH}?ed=2560`,
           tls: "tls",
-          sni: argoDomain,
+          sni: wsHost,
           alpn: "",
           fp: REALITY_FINGERPRINT,
         })
@@ -826,6 +835,33 @@ app.get(`/${SUB_PATH}`, (_req, res) => {
   res.status(503).send("Nodes are generating, please wait a moment...");
 });
 
-app.listen(PORT, () => console.log(`server is running on port:${PORT}!`));
+const server = http.createServer(app);
+
+// Direct mode: forward VMess WebSocket upgrades from the app's HTTPS port to
+// the local sing-box inbound, so no cloudflared tunnel is required.
+if (DIRECT_WS_HOST) {
+  server.on("upgrade", (req, socket, head) => {
+    const reqPath = (req.url || "").split("?")[0];
+    if (reqPath !== VMESS_WS_PATH) {
+      socket.destroy();
+      return;
+    }
+    const upstream = net.connect(ARGO_PORT, "127.0.0.1", () => {
+      let raw = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
+      for (let i = 0; i < req.rawHeaders.length; i += 2) {
+        raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
+      }
+      raw += "\r\n";
+      upstream.write(raw);
+      if (head && head.length) upstream.write(head);
+      upstream.pipe(socket);
+      socket.pipe(upstream);
+    });
+    upstream.on("error", () => socket.destroy());
+    socket.on("error", () => upstream.destroy());
+  });
+}
+
+server.listen(PORT, () => console.log(`server is running on port:${PORT}!`));
 startServer();
 
